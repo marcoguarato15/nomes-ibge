@@ -1,121 +1,128 @@
 import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+
+import { FormBusca } from './components/FormBusca'
+import { GraficoNomes } from './components/GraficoNomes'
+import { Favoritos } from './components/Favoritos'
+import { Ranking } from './components/Ranking'
+import { Esqueleto } from './components/Esqueleto'
+
+import { useFetch } from './hooks/useFetch'
+import { useLocalStorage } from './hooks/useLocalStorage'
+
+type Frequencia = {
+  periodo: string
+  frequencia: number
+}
+
+type NomeIBGE = {
+  nome: string
+  res: Frequencia[]
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [nome, setNome] = useState('ana')
+
+  const [favoritos, setFavoritos] =
+    useLocalStorage<string[]>(
+      'favoritos',
+      [],
+    )
+
+  const nomes =
+    useFetch<NomeIBGE[]>(
+      `https://servicodados.ibge.gov.br/api/v2/censos/nomes/${nome}`,
+    )
+
+  const ranking =
+    useFetch<any[]>(
+      'https://servicodados.ibge.gov.br/api/v2/censos/nomes/ranking?decada=1990&sexo=F',
+    )
+
+  const adicionarFavorito = (
+    nome: string,
+  ) => {
+    if (!favoritos.includes(nome)) {
+      setFavoritos([
+        ...favoritos,
+        nome,
+      ])
+    }
+  }
+
+  const removerFavorito = (
+    nome: string,
+  ) => {
+    setFavoritos(
+      favoritos.filter(
+        (f) => f !== nome,
+      ),
+    )
+  }
+
+  const primeiroNome =
+    nomes.dados?.[0]
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
+    <main className="space-y-6 p-6">
+      <h1 className="text-4xl font-bold text-emerald-700">
+        Popularidade dos Nomes
+      </h1>
+
+      <FormBusca
+        onBuscar={setNome}
+      />
+
+      {nomes.carregando && (
+        <Esqueleto />
+      )}
+
+      {nomes.erro && (
+        <p className="text-red-600">
+          Erro: {nomes.erro}
+        </p>
+      )}
+
+      {primeiroNome && (
+        <>
+          <button
+            onClick={() =>
+              adicionarFavorito(
+                primeiroNome.nome,
+              )
+            }
+            className="rounded bg-emerald-600 px-4 py-2 text-white"
+          >
+            Favoritar
+          </button>
+
+          <GraficoNomes
+            dados={
+              primeiroNome.res
+            }
+          />
+        </>
+      )}
+
+      {nomes.dados &&
+        nomes.dados.length === 0 && (
           <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
+            Nome não encontrado.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+        )}
 
-      <div className="ticks"></div>
+      <Favoritos
+        favoritos={favoritos}
+        remover={
+          removerFavorito
+        }
+      />
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+      {ranking.dados && (
+        <Ranking
+          dados={ranking.dados}
+        />
+      )}
+    </main>
   )
 }
 
